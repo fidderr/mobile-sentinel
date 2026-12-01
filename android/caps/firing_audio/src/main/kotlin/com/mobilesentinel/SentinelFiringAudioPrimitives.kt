@@ -44,6 +44,11 @@ object SentinelFiringAudioPrimitives {
 
     private var focusRequest: AudioFocusRequest? = null
 
+    /** A sound is meant to play and holds the audio focus only when [focusGranted]. */
+    private var wantsFocus = false
+    private var focusGranted = false
+    private var focusAsked = false
+
     fun play(
         sounds: List<String>,
         usage: String,
@@ -60,6 +65,7 @@ object SentinelFiringAudioPrimitives {
         this.looping = looping
         this.fadeInMs = fadeInMs
         this.onExhausted = onExhausted
+        wantsFocus = true
         requestFocus()
         playNext()
     }
@@ -154,7 +160,20 @@ object SentinelFiringAudioPrimitives {
         releasePlayer()
         chain = emptyList()
         onExhausted = null
+        wantsFocus = false
         abandonFocus()
+    }
+
+    /** Whether the sound plays without the audio focus: Android refused the request. */
+    fun needsFocus(): Boolean = wantsFocus && !focusGranted
+
+    /**
+     * Ask for the focus again after a refusal. A ring starts from a receiver, and Android 15 only lets
+     * a foreground service that has while-in-use take the focus; the service gets that when it goes to
+     * the foreground again once the app's screen is up. Does nothing while the focus is held.
+     */
+    fun retryFocus() {
+        if (needsFocus()) requestFocus()
     }
 
     private fun releasePlayer() {
@@ -181,7 +200,12 @@ object SentinelFiringAudioPrimitives {
                 .setOnAudioFocusChangeListener { }
                 .build()
             focusRequest = request
-            am.requestAudioFocus(request)
+            val granted = am.requestAudioFocus(request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+            if (granted != focusGranted || !focusAsked) {
+                Log.i(TAG, if (granted) "audio focus granted" else "audio focus refused, asking again later")
+            }
+            focusAsked = true
+            focusGranted = granted
         } catch (e: Throwable) {
             Log.w(TAG, "requestFocus: ${e.message}")
         }
@@ -193,6 +217,8 @@ object SentinelFiringAudioPrimitives {
             val am = c.getSystemService(Context.AUDIO_SERVICE) as AudioManager
             focusRequest?.let { am.abandonAudioFocusRequest(it) }
             focusRequest = null
+            focusGranted = false
+            focusAsked = false
         } catch (e: Throwable) {
             Log.w(TAG, "abandonFocus: ${e.message}")
         }

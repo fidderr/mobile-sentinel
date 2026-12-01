@@ -47,6 +47,8 @@ class SentinelForegroundService : Service() {
         private const val CPU_HOLD_MS = 2 * 60 * 1000L
         /** Long enough for the system to hand over a command it is holding. */
         private const val RESTART_GRACE_MS = 300L
+        /** What Android needs to see a foreground service as one that has while-in-use, after it was posted again. */
+        private const val FOCUS_RETRY_MS = 300L
         private const val FALLBACK_CHANNEL = "sentinel_foreground"
         private const val DEFAULT_SOUND = "system://default-alarm"
         private const val SILENT_SOUND = "silent://"
@@ -331,6 +333,7 @@ class SentinelForegroundService : Service() {
                 SentinelFiringAudioPrimitives.checkPlayback()
             }
             followTheScreen()
+            SentinelFiringAudioPrimitives.retryFocus()
             if (ticks % WATCHDOG_EVERY_TICKS == 0) SentinelRing.armWatchdog(this@SentinelForegroundService)
             if (ticks % CPU_RENEW_EVERY_TICKS == 0) SentinelRing.holdCpu(this@SentinelForegroundService, CPU_HOLD_MS)
             handler.postDelayed(this, TICK_MS)
@@ -578,6 +581,11 @@ class SentinelForegroundService : Service() {
             postedScreen = screen
             postedQuiet = quiet
             Log.i(TAG, "foreground, owner=$owner fullScreen=$fullScreen screen=$screen")
+            // Going to the foreground again with the app's screen up is what makes Android 15 take this service
+            // for one that has while-in-use, which is what its audio focus needs.
+            if (SentinelFiringAudioPrimitives.needsFocus()) {
+                handler.postDelayed({ SentinelFiringAudioPrimitives.retryFocus() }, FOCUS_RETRY_MS)
+            }
         } catch (e: Throwable) {
             // Not allowed from here. The sound plays on for now and the watchdog,
             // which is allowed to, retries.

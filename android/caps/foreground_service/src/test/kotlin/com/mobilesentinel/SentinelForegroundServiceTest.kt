@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.media.AudioManager
 import android.os.UserManager
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
@@ -13,6 +14,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -22,6 +24,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ServiceController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowAlarmManager
+import org.robolectric.shadows.ShadowLooper
 import java.io.File
 
 /** The ring service: the plan in, a foreground notification and the outputs out. */
@@ -37,6 +40,11 @@ class SentinelForegroundServiceTest {
         org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofHours(1))
         SentinelPrimitives.init(context)
         ShadowAlarmManager.setCanScheduleExactAlarms(true)
+    }
+
+    @After
+    fun tearDown() {
+        SentinelFiringAudioPrimitives.stop()
     }
 
     private fun createJob(id: String) {
@@ -209,5 +217,28 @@ class SentinelForegroundServiceTest {
         assertFalse(vibrator.isVibrating)
         c = command(c, SentinelRing.ACTION_RING, "a1")
         assertTrue(vibrator.isVibrating)
+    }
+
+    /** Android 15 refuses the focus to a ring that starts from a receiver: it asks again, and holds it once it is granted. */
+    @Test
+    @Config(sdk = [28, 33, 36])
+    fun aRefusedAudioFocusIsAskedForAgainWhileRinging() {
+        val audio = shadowOf(context.getSystemService(Context.AUDIO_SERVICE) as AudioManager)
+        audio.setNextFocusRequestResponse(AudioManager.AUDIOFOCUS_REQUEST_FAILED)
+        ringing("""{"sound_uri":"/nonexistent/ring.ogg","vibrate":false}""")
+        assertTrue("the focus was granted although the request was refused", SentinelFiringAudioPrimitives.needsFocus())
+        audio.setNextFocusRequestResponse(AudioManager.AUDIOFOCUS_REQUEST_GRANTED)
+        ShadowLooper.idleMainLooper(2, java.util.concurrent.TimeUnit.SECONDS)
+        assertFalse("the ring did not ask for the focus again", SentinelFiringAudioPrimitives.needsFocus())
+    }
+
+    @Test
+    @Config(sdk = [33])
+    fun stopEndsTheAskingForTheFocus() {
+        val audio = shadowOf(context.getSystemService(Context.AUDIO_SERVICE) as AudioManager)
+        audio.setNextFocusRequestResponse(AudioManager.AUDIOFOCUS_REQUEST_FAILED)
+        val c = ringing("""{"sound_uri":"/nonexistent/ring.ogg","vibrate":false}""")
+        command(c, SentinelRing.ACTION_STOP, "a1")
+        assertFalse(SentinelFiringAudioPrimitives.needsFocus())
     }
 }
