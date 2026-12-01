@@ -781,6 +781,22 @@ const MODULE_DEPS: &[(&str, &[&str])] = &[
     ("foreground_service", &["firing_audio", "firing_vibration"]),
 ];
 
+/// Capability edges: `(capability, what it cannot work without)`. Android refuses the ring
+/// service's type (system exempted) to an app without the exact alarm permissions, so the
+/// ring service always brings `exact_alarm`, however the capabilities were named.
+const CAPABILITY_REQUIRES: &[(&str, &str)] = &[("foreground_service", "exact_alarm")];
+
+/// The declared ids plus what they require, in the declared order.
+fn with_required<S: AsRef<str>>(declared: &[S]) -> Vec<String> {
+    let mut out: Vec<String> = declared.iter().map(|s| s.as_ref().to_string()).collect();
+    for (cap, requires) in CAPABILITY_REQUIRES {
+        if out.iter().any(|d| d.trim() == *cap) && !out.iter().any(|d| d.trim() == *requires) {
+            out.push((*requires).to_string());
+        }
+    }
+    out
+}
+
 /// `[` minus `]` count in a fragment — used to track when a (possibly
 /// multi-line) `name = [ ... ]` feature entry is complete.
 fn bracket_delta(s: &str) -> i32 {
@@ -962,7 +978,8 @@ pub struct ManifestInjection {
 /// `settings.gradle`, so its Kotlin + external Gradle deps are never compiled
 /// (structural trimming). De-duplicated and sorted for deterministic output.
 pub fn enabled_modules<S: AsRef<str>>(declared: &[S]) -> Vec<&'static str> {
-    let declared_set: BTreeSet<&str> = declared.iter().map(|s| s.as_ref().trim()).collect();
+    let declared = with_required(declared);
+    let declared_set: BTreeSet<&str> = declared.iter().map(|s| s.trim()).collect();
     let mut out: BTreeSet<&'static str> = BTreeSet::new();
     for cap in CAPABILITIES {
         if declared_set.contains(cap.id) && !cap.kotlin_sources.is_empty() {
@@ -1000,6 +1017,7 @@ pub fn enabled_modules<S: AsRef<str>>(declared: &[S]) -> Vec<&'static str> {
 /// - Policy-sensitive capabilities produce a warning string so the build
 ///   tool can surface them prominently.
 pub fn assemble<S: AsRef<str>>(declared: &[S]) -> ManifestInjection {
+    let declared = with_required(declared);
     let mut perm_lines: BTreeSet<String> = BTreeSet::new();
     let mut feature_lines: BTreeSet<String> = BTreeSet::new();
     let mut components: Vec<String> = Vec::new();
@@ -1008,8 +1026,8 @@ pub fn assemble<S: AsRef<str>>(declared: &[S]) -> ManifestInjection {
 
     // De-dup declared ids while preserving first-seen order for components.
     let mut seen: BTreeSet<String> = BTreeSet::new();
-    for raw in declared {
-        let id = raw.as_ref().trim();
+    for raw in &declared {
+        let id = raw.trim();
         if id.is_empty() || !seen.insert(id.to_string()) {
             continue;
         }
@@ -1143,7 +1161,13 @@ mod tests {
         let modules = enabled_modules(&["foreground_service"]);
         assert_eq!(
             modules,
-            vec!["firing_audio", "firing_vibration", "foreground_service"]
+            vec![
+                "exact_alarm",
+                "firing_audio",
+                "firing_vibration",
+                "foreground_service",
+                "jobs"
+            ]
         );
     }
 
@@ -1502,6 +1526,16 @@ mod tests {
         .unwrap();
         assert!(manifest.contains("android:foregroundServiceType=\"systemExempted\""));
         assert!(!manifest.contains("mediaPlayback"));
+    }
+
+    #[test]
+    fn an_explicit_ring_service_declaration_comes_with_exact_alarms() {
+        let all = xml(&assemble(&["foreground_service"]));
+        assert!(all.contains("android.permission.USE_EXACT_ALARM"));
+        assert!(all.contains("android.permission.SCHEDULE_EXACT_ALARM"));
+        let modules = enabled_modules(&["foreground_service"]);
+        assert!(modules.contains(&"exact_alarm"));
+        assert!(modules.contains(&"jobs"));
     }
 
     #[test]

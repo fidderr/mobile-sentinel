@@ -28,6 +28,7 @@ and Play does not apply its user-initiated check to it. There is one form, with 
   build with the ring service always has the exact-alarm capability and both of its permissions: Android refuses the type to an app
   without them. `wake-lock`, `firing-audio` and `firing-vibration` bring it too. A host that used `foreground-service` without
   `exact-alarm` now also gets `SCHEDULE_EXACT_ALARM` and `USE_EXACT_ALARM` in its manifest.
+  The same holds when the build tool is called with an explicit capability list: `foreground_service` brings `exact_alarm`.
 - **The ring notification asks to be shown at once** (`FOREGROUND_SERVICE_IMMEDIATE`, Android 12 and up). The system holds a
   foreground service's notification back for about 10 seconds, except for a few types (media playback is one) and for
   notifications that ask. With the new type the ring's notification came late: on Android 14 to 17 an emulator run of the host's
