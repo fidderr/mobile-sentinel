@@ -5,6 +5,7 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.UserManager
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
@@ -79,6 +80,16 @@ class SentinelForegroundServiceTest {
         val channel = context.getSystemService(NotificationManager::class.java).getNotificationChannel("alarms")
         assertNotNull(channel)
         assertEquals(NotificationManager.IMPORTANCE_MAX, channel.importance)
+    }
+
+    @Test
+    @Config(sdk = [34, 36])
+    fun theRingServiceIsSystemExemptedFromAndroid14() {
+        val c = ringing("""{"sound_uri":"silent://","vibrate":false}""")
+        // The shadow keeps the type the service passed to startForeground in a private field.
+        val field = org.robolectric.shadows.ShadowService::class.java.getDeclaredField("foregroundServiceType")
+        field.isAccessible = true
+        assertEquals(ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED, field.getInt(shadowOf(c.get())))
     }
 
     @Test

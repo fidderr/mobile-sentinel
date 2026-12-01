@@ -153,6 +153,15 @@ Two kinds of feature:
                "full-screen-intent"]
   ```
 
+**The ring service is a system-exempted foreground service.** `foreground-service` (and so `firing`, `alarm-kit`, `wake-lock`,
+`firing-audio`, `firing-vibration`) declares `SentinelForegroundService` as `systemExempted`, the type Android names for apps that
+hold `SCHEDULE_EXACT_ALARM` or `USE_EXACT_ALARM` and use a foreground service to continue alarms, and adds
+`FOREGROUND_SERVICE_SYSTEM_EXEMPTED`. Android refuses that type to an app without the exact-alarm permission, so the feature
+brings `exact-alarm` with it. A host with `USE_EXACT_ALARM` (an alarm clock or calendar app, as Google Play defines them) is set;
+one with only `SCHEDULE_EXACT_ALARM` needs the user to have granted it before a ring on Android 14 and up. In the Play Console
+the foreground service declaration is the system exempted (alarm) one, not media playback. On Android 14 and up the service
+passes its type to `startForeground`; below that it takes it from the manifest, which older Android versions ignore.
+
 The capability id is the spine. The Cargo feature name is the **kebab** form of
 the id and the `CARGO_FEATURE_*` env var is the **upper** form
 (`full_screen_intent` ↔ feature `full-screen-intent` ↔ `FULL_SCREEN_INTENT`).

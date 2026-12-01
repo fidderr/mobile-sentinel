@@ -11,6 +11,39 @@ change.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-01
+
+**Breaking: the ring service is a system-exempted foreground service, not media playback.** Google Play rejected an app for
+declaring `mediaPlayback`: that type means playback the user starts, and an alarm that rings by itself is not that. Android names
+`systemExempted` for apps that hold `SCHEDULE_EXACT_ALARM` or `USE_EXACT_ALARM` and use a foreground service to continue alarms,
+and Play does not apply its user-initiated check to it. There is one form, with no switch.
+
+### Changed
+
+- **`SentinelForegroundService` has `android:foregroundServiceType="systemExempted"`** and the `foreground_service` capability adds
+  `FOREGROUND_SERVICE_SYSTEM_EXEMPTED` instead of `FOREGROUND_SERVICE_MEDIA_PLAYBACK`. On Android 14 and up the service passes
+  `FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED` to `startForeground`; below, the call is the same as before and the older Android
+  versions take the type from the manifest (Android 9 to 13 do not know the flag and run the service in the foreground as before).
+- **The Cargo feature `foreground-service` now brings in `exact-alarm`** (`foreground-service = ["ring", "exact-alarm"]`), so a
+  build with the ring service always has the exact-alarm capability and both of its permissions: Android refuses the type to an app
+  without them. `wake-lock`, `firing-audio` and `firing-vibration` bring it too. A host that used `foreground-service` without
+  `exact-alarm` now also gets `SCHEDULE_EXACT_ALARM` and `USE_EXACT_ALARM` in its manifest.
+- The device smoke app's manifest names the new permission.
+
+### What a host does
+
+- Its manifest permissions change as above (nothing to write by hand when the build generates the manifest).
+- In the Play Console (App content, Foreground service permissions) the media playback entry goes; use the system exempted
+  (alarm) option. `USE_EXACT_ALARM` is for apps whose main function is an alarm clock or calendar; a host that does not qualify
+  needs the user to grant `SCHEDULE_EXACT_ALARM` before a ring on Android 14 and up, else Android refuses the service
+  (`ForegroundServiceTypeNotAllowedException`, logged as `startForeground failed`).
+
+### Tests
+
+- `registry.rs`: the ring service's permission is `FOREGROUND_SERVICE_SYSTEM_EXEMPTED` with no media playback anywhere, its module
+  manifest says `systemExempted`, and every feature that needs the ring service brings the exact-alarm capability and permissions.
+  A Robolectric test checks the type passed to `startForeground` on Android 14 and 16.
+
 ## [0.7.2] - 2026-11-26
 
 Android 9 (API 28) works as a host's `min_sdk`: the places where a call is newer than Android 9 have fallbacks and tests, saving

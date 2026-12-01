@@ -890,12 +890,18 @@ firing    = ["wake-lock", "firing-audio", "firing-vibration",
              "foreground-service", "exact-alarm", "kiosk", "full-screen-intent"]
 
 wake-lock, firing-audio, firing-vibration = ["foreground-service"]
-foreground-service, exact-alarm, kiosk, full-screen-intent, jobs = ["ring"]
+foreground-service = ["ring", "exact-alarm"]
+exact-alarm, kiosk, full-screen-intent, jobs = ["ring"]
 
 dismiss_guard = ["screen_pin"]
 accessibility = ["kiosk"]
 ```
 
-`ring` is what a ring is made of; it comes with what needs it. All other features (the leaf
+`ring` is what a ring is made of; it comes with what needs it.
+
+`foreground-service` also brings `exact-alarm`: the ring service is declared `systemExempted` (permission
+`FOREGROUND_SERVICE_SYSTEM_EXEMPTED`), a type Android allows only for an app that holds `SCHEDULE_EXACT_ALARM` or
+`USE_EXACT_ALARM`. On Android 14 and up it passes that type to `startForeground`; a host without `USE_EXACT_ALARM` needs
+`SCHEDULE_EXACT_ALARM` granted before a ring, else Android refuses the service (logged as `startForeground failed`). All other features (the leaf
 capabilities and the building blocks `state-store` and `sound-library`) have no
 dependencies: enable exactly what you call.

@@ -7,6 +7,8 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -565,7 +567,12 @@ class SentinelForegroundService : Service() {
             if (postedOwner != null && (louder || bannerGoes)) {
                 notificationId = if (notificationId == NOTIFICATION_ID) OTHER_NOTIFICATION_ID else NOTIFICATION_ID
             }
-            startForeground(notificationId, buildNotification(plan, fullScreen, screen, quiet))
+            val notification = buildNotification(plan, fullScreen, screen, quiet)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startForeground(notificationId, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED)
+            } else {
+                startForeground(notificationId, notification)
+            }
             postedOwner = owner
             postedFullScreen = fullScreen
             postedScreen = screen

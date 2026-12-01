@@ -1,6 +1,6 @@
 [package]
 name = "mobile-sentinel"
-version = "0.7.2"
+version = "0.8.0"
 edition = "2021"
 rust-version = "1.76.0"
 description = "Cross-platform Rust SDK, Android first — write app logic in Rust, Kotlin is just the thin JNI layer"
@@ -131,7 +131,7 @@ sound-library = []
 jobs = ["ring"]
 # Firing surface — the injectable FiringSink the recipe engine drives.
 # Split into granular sub-features so a consumer composes only the firing
-# surfaces it needs (a silent timer needs foreground-service but no
+# surfaces it needs (a silent timer needs foreground-service, which brings exact-alarm, but no
 # full-screen-intent/kiosk; a pure scheduler needs exact-alarm only).
 # `firing` is the convenience bundle of all seven. The FiringSink trait itself
 # stays stable; each sub-feature gates its platform surface + permissions.
@@ -143,8 +143,9 @@ firing-audio = ["foreground-service"]
 # the audio. Uses the VIBRATE permission (shared with the `haptics` capability).
 firing-vibration = ["foreground-service"]
 # The ring service in :sentinel, which plays an alarm's sound and vibration
-# (FOREGROUND_SERVICE / FOREGROUND_SERVICE_MEDIA_PLAYBACK / POST_NOTIFICATIONS).
-foreground-service = ["ring"]
+# (FOREGROUND_SERVICE / FOREGROUND_SERVICE_SYSTEM_EXEMPTED / POST_NOTIFICATIONS). Android allows
+# the system exempted type only for an app that holds the exact-alarm permission, so it comes with it.
+foreground-service = ["ring", "exact-alarm"]
 # OS exact-alarm scheduling (SCHEDULE_EXACT_ALARM / USE_EXACT_ALARM).
 exact-alarm = ["ring"]
 # Kiosk / lock-task takeover while firing (no extra permission).

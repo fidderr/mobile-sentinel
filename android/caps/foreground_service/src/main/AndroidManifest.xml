@@ -7,7 +7,10 @@
         so nothing that ends the UI can stop the sound.
 
         The FOREGROUND_SERVICE* / POST_NOTIFICATIONS permissions are injected
-        per the registry's `foreground_service` row by build_sentinel.
+        per the registry's `foreground_service` row by build_sentinel. The type
+        is systemExempted, the one Android names for an alarm's service: it needs
+        the exact-alarm permission, so the `foreground-service` feature pulls in
+        `exact-alarm`.
     -->
     <application>
         <service
@@ -17,7 +20,7 @@
             android:exported="false"
             android:process=":sentinel"
             android:stopWithTask="false"
-            android:foregroundServiceType="mediaPlayback" />
+            android:foregroundServiceType="systemExempted" />
 
         <!-- A ring's screen until the first unlock after a boot, when the app's own needs
              storage that is still closed. It only asks for the unlock. -->

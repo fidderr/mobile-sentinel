@@ -620,7 +620,7 @@ pub const CAPABILITIES: &[Capability] = &[
         description: "The ring service: an alarm's sound, vibration and notification, in :sentinel.",
         permissions: &[
             Permission::new("android.permission.FOREGROUND_SERVICE"),
-            Permission::new("android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"),
+            Permission::new("android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED"),
             Permission::new("android.permission.POST_NOTIFICATIONS"),
         ],
         features: NO_FEATURES,
@@ -1487,5 +1487,41 @@ mod tests {
         let a = assemble(&["camera", "overlay", "sensors"]);
         let b = assemble(&["sensors", "overlay", "camera"]);
         assert_eq!(a.manifest_lines, b.manifest_lines);
+    }
+
+    #[test]
+    fn the_ring_service_is_a_system_exempted_alarm_service() {
+        let all = xml(&assemble(&["foreground_service"]));
+        assert!(all.contains("android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED"));
+        assert!(!all.contains("MEDIA_PLAYBACK"));
+        assert!(all.contains("android.permission.FOREGROUND_SERVICE\""));
+        let manifest = std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/android/caps/foreground_service/src/main/AndroidManifest.xml"
+        ))
+        .unwrap();
+        assert!(manifest.contains("android:foregroundServiceType=\"systemExempted\""));
+        assert!(!manifest.contains("mediaPlayback"));
+    }
+
+    #[test]
+    fn the_ring_service_always_comes_with_exact_alarms() {
+        for features in [
+            vec!["foreground-service"],
+            vec!["wake-lock"],
+            vec!["firing-audio"],
+            vec!["firing-vibration"],
+        ] {
+            let caps = capabilities_for_features(&features);
+            assert!(
+                caps.contains(&"foreground_service".to_string()),
+                "{features:?}"
+            );
+            assert!(caps.contains(&"exact_alarm".to_string()), "{features:?}");
+            let all = xml(&assemble(&caps));
+            assert!(all.contains("android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED"));
+            assert!(all.contains("android.permission.USE_EXACT_ALARM"));
+            assert!(all.contains("android.permission.SCHEDULE_EXACT_ALARM"));
+        }
     }
 }
