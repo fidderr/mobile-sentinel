@@ -620,6 +620,11 @@ class SentinelForegroundService : Service() {
             .setOnlyAlertOnce(!fullScreen)
             .setCategory(Notification.CATEGORY_ALARM)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
+        // Android 12 and up hold a foreground service's notification back for about 10 seconds, except for a few types
+        // (media playback among them, which this service used to be) and notifications that ask for it.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+        }
 
         val activity = when (screen) {
             Screen.UNLOCK -> SentinelUnlockActivity::class.java.name

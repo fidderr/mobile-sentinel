@@ -93,6 +93,17 @@ class SentinelForegroundServiceTest {
     }
 
     @Test
+    @Config(sdk = [31, 33, 34, 36])
+    fun theRingNotificationIsNotHeldBackLikeAnOrdinaryServicesIs() {
+        val c = ringing("""{"sound_uri":"silent://","vibrate":false}""")
+        // The builder keeps it in a field that the SDK stubs do not show.
+        val field = Notification::class.java.getDeclaredField("mFgsDeferBehavior")
+        field.isAccessible = true
+        val behavior = field.getInt(notification(c))
+        assertEquals(Notification.FOREGROUND_SERVICE_IMMEDIATE, behavior)
+    }
+
+    @Test
     @Config(sdk = [26, 28, 30, 31, 33, 36])
     fun theVibrationStartsOnAnyVersion() {
         ringing("""{"sound_uri":"silent://","vibrate":true,"vibration_pattern":[0,300,100,300]}""")
