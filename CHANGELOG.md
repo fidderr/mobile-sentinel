@@ -11,6 +11,10 @@ change.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The ring asks for the audio focus again while it plays without it.** A ring starts from a receiver, and Android 15 refuses the focus request of that first moment ("Focus request DENIED"): the service has no while-in-use yet, which Android 15 requires for the focus. It gets it when `startForeground` is called again with the app's screen up, so other audio kept playing over the alarm for the whole ring. The service now asks again on every tick and 300 ms after each `startForeground`, until the focus is granted. Other Android versions grant it at once and are not affected.
+
 ## [0.8.0] - 2026-12-01
 
 **Breaking: the ring service is a system-exempted foreground service, not media playback.** Google Play rejected an app for
